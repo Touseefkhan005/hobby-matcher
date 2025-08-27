@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hobby Match Finder</title>
+<style>
+body {
+  font-family: Arial;
+  margin: 0;
+  padding: 0;
+  background: #ffe6e6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+header {
+  background: #ff2d55;
+  color: white;
+  text-align: center;
+  width: 100%;
+  padding: 1rem;
+  font-size: 1.8rem;
+  font-weight: bold;
+}
+
+.filters {
+  background: white;
+  padding: 1rem;
+  margin-top: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: center;
+  border-radius: 20px;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+}
+
+.filters input,
+.filters button,
+.filters label {
+  padding: 0.5rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+  font-size: 1rem;
+}
+
+.filters button {
+  background: #ff2d55;
+  color: white;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.filters button:hover {
+  transform: scale(1.05);
+}
+
+.container {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  margin-top: 2rem;
+  height: 600px;
+}
+
+.card {
+  position: absolute;
+  width: 100%;
+  background: white;
+  border-radius: 30px;
+  padding: 2rem 1.5rem;
+  text-align: center;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  cursor: grab;
+  user-select: none;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.card img {
+  border-radius: 50%;
+  width: 150px;
+  height: 150px;
+  object-fit: cover;
+  border: 5px solid #ff2d55;
+  margin-bottom: 1rem;
+}
+
+.card h3 {
+  margin: 0.5rem 0;
+  font-size: 1.4rem;
+}
+
+.card p {
+  margin: 0.3rem 0;
+  color: #555;
+}
+
+.score {
+  font-weight: bold;
+  color: #ff2d55;
+  margin-top: 0.5rem;
+  font-size: 1.1rem;
+}
+
+/* Responsive tweaks */
+@media (max-width: 500px) {
+  header {
+    font-size: 1.5rem;
+    padding: 0.8rem;
+  }
+  .filters {
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.8rem;
+  }
+  .filters input,
+  .filters button,
+  .filters label {
+    width: 100%;
+    font-size: 0.9rem;
+  }
+  .container {
+    height: 500px;
+  }
+  .card {
+    padding: 1.5rem 1rem;
+  }
+  .card img {
+    width: 120px;
+    height: 120px;
+  }
+  .card h3 {
+    font-size: 1.2rem;
+  }
+  .score {
+    font-size: 1rem;
+  }
+}
+
+@media (min-width: 501px) and (max-width: 768px) {
+  .container {
+    max-width: 350px;
+    height: 550px;
+  }
+  .card img {
+    width: 140px;
+    height: 140px;
+  }
+}
+</style>
+
+</head>
+<body>
+<header>🎯 Hobby Match Finder</header>
+
+<div class="filters">
+  <input type="number" id="age" placeholder="Your Age" min="16" max="100">
+  <input type="text" id="area" placeholder="Your Area">
+  <input type="text" id="hobbies" placeholder="Your Hobbies (comma separated)">
+  <label>
+    <input type="checkbox" id="availableNow"> Only show users available now
+  </label>
+  <button onclick="findMatches()">Find Matches</button>
+</div>
+
+<div class="container" id="results"></div>
+
+<script>
+let city_coords={
+  "austin":{lat:30.2672,lon:-97.7431},
+  "houston":{lat:29.7604,lon:-95.3698},
+  "san antonio":{lat:29.4241,lon:-98.4936},
+  "dallas":{lat:32.7767,lon:-96.7970},
+  "new orleans":{lat:29.9511,lon:-90.0715},
+  "los angeles":{lat:34.0522,lon:-118.2437},
+  "new york":{lat:40.7128,lon:-74.0060},
+  "san francisco":{lat:37.7749,lon:-122.4194}
+};
+
+async function findMatches(){
+  let age = parseInt(document.getElementById("age").value);
+  let area = document.getElementById("area").value.trim();
+  let hobbies = document.getElementById("hobbies").value.split(",").map(h=>h.trim()).filter(h=>h);
+  let availableNow = document.getElementById("availableNow").checked; // ✅ availability
+
+  if(!age || !area || hobbies.length === 0){
+    alert("Please enter age, area, hobbies!");
+    return;
+  }
+
+  let coords = city_coords[area.toLowerCase()] || {lat:30.2672, lon:-97.7431};
+
+  let payload = {
+    id: 999,
+    age,
+    area,
+    hobbies,
+    lat: coords.lat,
+    lon: coords.lon,
+    radius: 20,
+    availableNow // ✅ send to backend
+  };
+
+  let res = await fetch("/matches", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify(payload)
+  });
+
+  let data = await res.json();
+  displayResults(data);
+}
+
+function handleSwipe(userId, direction){
+  fetch("/swipe", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({user_id:999, target_id:userId, direction:direction})
+  }).then(res=>res.json()).then(data=>console.log("Swipe recorded:",data));
+}
+
+function enableSwipe(){
+  const cards = document.querySelectorAll('.card');
+  cards.forEach(card=>{
+    let isDragging = false, startX, currentX;
+
+    const startDrag = x => { isDragging=true; startX=x; card.style.transition='none'; };
+    const moveDrag = x => { if(!isDragging) return; currentX=x-startX; card.style.transform=`translateX(${currentX}px) rotate(${currentX/10}deg)`; };
+    const endDrag = () => {
+      if(!isDragging) return;
+      isDragging=false;
+      card.style.transition='transform 0.3s ease';
+      const userId = parseInt(card.dataset.userId);
+      if(currentX>150){
+        card.style.transform='translateX(1000px) rotate(30deg)';
+        card.style.opacity='0';
+        handleSwipe(userId,"right");
+      } else if(currentX<-150){
+        card.style.transform='translateX(-1000px) rotate(-30deg)';
+        card.style.opacity='0';
+        handleSwipe(userId,"left");
+      } else {
+        card.style.transform='translateX(0) rotate(0)';
+      }
+    };
+
+    card.addEventListener('mousedown', e => startDrag(e.clientX));
+    document.addEventListener('mousemove', e => moveDrag(e.clientX));
+    document.addEventListener('mouseup', endDrag);
+    card.addEventListener('touchstart', e => startDrag(e.touches[0].clientX));
+    card.addEventListener('touchmove', e => moveDrag(e.touches[0].clientX));
+    card.addEventListener('touchend', endDrag);
+  });
+}
+
+function displayResults(matches){
+  const resultsDiv = document.getElementById("results");
+  resultsDiv.innerHTML = "";
+  if(matches.length === 0){ resultsDiv.innerHTML = "<p>No matches found nearby!</p>"; return; }
+
+  matches.forEach(user=>{
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.userId = user.id; // ✅ set user ID for swipes
+    card.innerHTML = `
+      <img src="${user.image}" alt="${user.name}">
+      <h3>${user.name}, ${user.age}</h3>
+      <p>Area: ${user.area}</p>
+      <p>Hobbies: ${user.hobbies.join(", ")}</p>
+      <p class="score">Score: ${user.score}</p>
+    `;
+    resultsDiv.appendChild(card);
+  });
+
+  enableSwipe();
+}
+</script>
+</body>
+</html>
